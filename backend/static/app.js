@@ -944,6 +944,7 @@ function saveState() {
             baseBond: document.getElementById('base-bond').value,
             server: document.getElementById('server-select').value,
             enableEventBonus: document.getElementById('enable-event-bonus').checked,
+            eventBonusDefaultVersion: 1,
             useOwnedServants: OWNERSHIP_CONFIG.useOwnedServants,
             useOwnedCes: OWNERSHIP_CONFIG.useOwnedCes,
             excludeBond10: OWNERSHIP_CONFIG.excludeBond10,
@@ -980,6 +981,7 @@ function loadState() {
     if (!saved) return;
     try {
         const state = JSON.parse(saved);
+        let eventBonusDefaultMigrated = false;
         if (state.config) {
             if (state.config.costLimit !== undefined) document.getElementById('cost-limit').value = state.config.costLimit;
             if (state.config.svtLimit !== undefined) document.getElementById('svt-limit').value = state.config.svtLimit;
@@ -988,7 +990,15 @@ function loadState() {
             if (state.config.grandMode !== undefined && document.getElementById('grand-mode')) document.getElementById('grand-mode').checked = !!state.config.grandMode;
             if (state.config.baseBond !== undefined) document.getElementById('base-bond').value = state.config.baseBond;
             if (state.config.server !== undefined) document.getElementById('server-select').value = state.config.server;
-            if (state.config.enableEventBonus !== undefined) document.getElementById('enable-event-bonus').checked = state.config.enableEventBonus;
+            const eventBonusToggle = document.getElementById('enable-event-bonus');
+            if (Number(state.config.eventBonusDefaultVersion || 0) >= 1) {
+                if (state.config.enableEventBonus !== undefined) eventBonusToggle.checked = !!state.config.enableEventBonus;
+            } else {
+                // v1.1.1: official current-event bond bonuses are now enabled by default.
+                // Existing installs migrate once; later manual opt-out remains persistent.
+                eventBonusToggle.checked = true;
+                eventBonusDefaultMigrated = true;
+            }
             if (state.config.useOwnedServants !== undefined) OWNERSHIP_CONFIG.useOwnedServants = !!state.config.useOwnedServants;
             if (state.config.useOwnedCes !== undefined) OWNERSHIP_CONFIG.useOwnedCes = !!state.config.useOwnedCes;
             if (state.config.excludeBond10 !== undefined) OWNERSHIP_CONFIG.excludeBond10 = !!state.config.excludeBond10;
@@ -1028,7 +1038,7 @@ function loadState() {
             renderSelectionList('ce', 'exclude');
             renderSelectionList('ce', 'supportLock');
             renderSelectionList('ce', 'excludeSupport');
-            renderEventSelection();
+            renderEventSelection(eventBonusDefaultMigrated);
         }
         if (Array.isArray(state.servantProfiles)) {
             SERVANT_PROFILES = new Map();
@@ -1066,6 +1076,7 @@ function loadState() {
         try { renderSelectionList('svt', 'exclude'); } catch(e){}
         Object.keys(UI_STATE.collapsedSections).forEach(applySectionCollapse);
         updateOwnershipSummary();
+        if (eventBonusDefaultMigrated) saveState();
     } catch (e) {
         console.error('Failed to load state:', e);
     }

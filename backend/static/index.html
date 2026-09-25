@@ -835,7 +835,7 @@
                 <ul>
                     <li>本项目已开源：<a href="https://github.com/pikaball/fgo-calc/">github</a></li>
                     <li><strong>本地版隐私：</strong>无登录/注册/云同步功能；服务仅监听 <code>127.0.0.1</code>。FGO / Stream Response 只在浏览器本地解析，原始抓包不会上传到后端。</li>
-                    <li>计算时不考虑前排加成。</li>
+                    <li><strong>站位加成：</strong>求解器会计算前排/后排站位与助战站位带来的羁绊变化。</li>
                     <li><strong>冠位戴冠战：</strong>打开“冠位戴冠战模式”即可。求解器按普通自备5张 + 自家Grand额外报酬礼装1张（0 Cost）+ 助战Grand 2张来计算，共8个羁绊加成位；Cost直接填写游戏中的实际上限，不再手工 +12。</li>
                     <li><strong>特殊礼装：</strong>若带黑杯等非羁绊礼装，则减去对应Cost和礼装数量。</li>
                     <li><strong>羁绊10：</strong>按“当前未继续解锁”处理，默认从刷羁绊候选中排除。</li>
@@ -968,9 +968,10 @@
             </div>
 
             <label style="margin-bottom: 0.5rem;">
-                <input type="checkbox" id="enable-event-bonus" onchange="toggleEventSelection()">
-                计算活动羁绊加成
+                <input type="checkbox" id="enable-event-bonus" onchange="toggleEventSelection()" checked>
+                计算当前活动羁绊加成
             </label>
+            <small style="display:block; margin-top:-0.25rem; margin-bottom:0.75rem; color:var(--pico-muted-color);">默认根据本地已同步的官方游戏数据计算当前服务器活动羁绊加成；活动刚开放但尚未显示时，请先执行一次游戏数据同步。</small>
 
             <details id="event-selection-details" style="display: none; margin-bottom: 1.5rem;">
                 <summary style="font-size: 0.8rem;">选择计算的活动</summary>
@@ -1161,7 +1162,7 @@
     </dialog>
 
     <script src="/static/fgo-response-import.js?v=local-box-v9-upstream-rebase"></script>
-    <script src="/static/app.js?v=local-box-v9-upstream-rebase"></script>
+    <script src="/static/app.js?v=v1.1.1-event-bonus-default"></script>
     <script src="/static/picker.js?v=local-box-v9-upstream-rebase"></script>
 </body>
 </html>

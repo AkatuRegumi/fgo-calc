@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Enabled official current-event bond bonuses by default, using the existing locally synced Chaldea/Atlas-derived event data; no new online dependency was added.
+- Current-server running events remain selectable, and existing installs migrate once to the new enabled-by-default behavior while preserving later manual opt-out.
+- Updated the built-in help text to reflect that frontline/backline and support position bonuses are now calculated.
+
 ## v1.1.0 Position-aware Bond Optimization
 
 - Added position-aware bond optimization for starting members: frontline self-servants use a separate x1.20 position multiplier.
