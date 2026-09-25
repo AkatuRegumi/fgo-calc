@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.1.1 Current Event Bond Bonus Default
 
 - Enabled official current-event bond bonuses by default, using the existing locally synced Chaldea/Atlas-derived event data; no new online dependency was added.
 - Current-server running events remain selectable, and existing installs migrate once to the new enabled-by-default behavior while preserving later manual opt-out.
