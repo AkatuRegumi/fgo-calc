@@ -1,5 +1,8 @@
 import json
 import os
+import time
+import urllib.error
+import urllib.request
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -19,6 +22,47 @@ def translate(text, kind):
     mapping = load_json(f'names/{kind}.json', {}) or {}
     value = mapping.get(str(text))
     return value if value else str(text)
+
+
+def fetch_json(url, attempts=3):
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            request = urllib.request.Request(
+                url,
+                headers={'User-Agent': 'fgo-calc-local-box-ce-sync/1.0'},
+            )
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.loads(response.read().decode('utf-8'))
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+            last_error = error
+            if attempt < attempts - 1:
+                time.sleep(2 ** attempt)
+    raise RuntimeError(f'Failed to fetch Atlas Academy data: {last_error}')
+
+
+def fetch_cn_equip_ids():
+    payload = fetch_json('https://api.atlasacademy.io/basic/CN/equip/search')
+    if isinstance(payload, dict):
+        for key in ('items', 'results', 'data'):
+            if isinstance(payload.get(key), list):
+                payload = payload[key]
+                break
+    if not isinstance(payload, list):
+        raise RuntimeError('Unexpected Atlas CN equip/search response shape.')
+    result = set()
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        try:
+            equip_id = int(item.get('id', 0) or 0)
+        except (TypeError, ValueError):
+            equip_id = 0
+        if equip_id > 0:
+            result.add(equip_id)
+    if not result:
+        raise RuntimeError('Atlas CN equip/search returned no craft essence IDs.')
+    return result
 
 
 def find_files(name):
@@ -246,8 +290,31 @@ LEGACY = {
     9409320: [([100], 20)],
     9409490: [([105], 20)],
 }
-# Upstream 2026-09-06 moved 9408800 into the common pool and added 9409490 as JP-only.
-LEGACY_JP_ONLY = {9408990, 9311320, 9311450, 9409210, 9409320, 9409490}
+# Fallback only: Atlas CN availability is authoritative when reachable.
+# 9408990 (迦勒底之人) was released on CN on 2026-12-01, so it is no longer JP-only.
+LEGACY_JP_ONLY_FALLBACK = {9311320, 9311450, 9409210, 9409320, 9409490}
+KNOWN_CN_RELEASED = {9408990}
+
+cn_equip_ids = None
+cn_availability_error = ''
+try:
+    cn_equip_ids = fetch_cn_equip_ids()
+    print(f'[ce] Atlas CN craft essence availability loaded: {len(cn_equip_ids)} IDs.')
+except Exception as error:
+    cn_availability_error = str(error)
+    print(f'[ce][WARN] Atlas CN craft essence availability unavailable; using conservative fallback: {error}')
+
+
+def server_for_ce(ce_id, default_jp_only=False):
+    if cn_equip_ids is not None:
+        return None if ce_id in cn_equip_ids else 'JP'
+    if ce_id in KNOWN_CN_RELEASED:
+        return None
+    previous = previous_ce_by_id.get(ce_id)
+    if isinstance(previous, dict):
+        return 'JP' if previous.get('server') == 'JP' else None
+    return 'JP' if default_jp_only else None
+
 
 ce_data = []
 for ce_id, filters in LEGACY.items():
@@ -260,11 +327,16 @@ for ce_id, filters in LEGACY.items():
         if previous:
             ce_data.append(previous)
         continue
-    ce_data.append(make_ce(raw, filters, 'JP' if ce_id in LEGACY_JP_ONLY else None))
+    ce_data.append(make_ce(
+        raw,
+        filters,
+        server_for_ce(ce_id, ce_id in LEGACY_JP_ONLY_FALLBACK),
+    ))
 
 # Automatically discover newly released bond CEs from the machine-readable skill
-# functions. New discoveries are JP-only until explicitly present in the reviewed
-# legacy list; this prevents a fresh JP CE from leaking into the CN solver early.
+# functions. Atlas CN availability decides whether a discovered CE is already
+# available on CN; if Atlas is unavailable, new discoveries remain JP-only
+# conservatively until a later successful Data Sync.
 new_ids = []
 parsed_ids = []
 for ce_id, raw in sorted(ce_by_id.items()):
@@ -281,7 +353,7 @@ for ce_id, raw in sorted(ce_by_id.items()):
         collection_no = 0
     if collection_no <= 0:
         continue
-    ce_data.append(make_ce(raw, filters, 'JP'))
+    ce_data.append(make_ce(raw, filters, server_for_ce(ce_id, True)))
     new_ids.append(ce_id)
 
 # Preserve previously auto-detected bond CEs across transient source split/schema
@@ -318,6 +390,10 @@ report = {
     'newAutoDetectedIds': new_ids,
     'newAutoDetected': new_entries,
     'legacyCount': len(LEGACY),
+    'cnAvailabilitySource': 'Atlas Academy CN' if cn_equip_ids is not None else 'fallback',
+    'cnAvailabilityError': cn_availability_error,
+    'cnAvailableEquipCount': len(cn_equip_ids) if cn_equip_ids is not None else None,
+    'jpOnlyIds': sorted(int(ce['id']) for ce in ce_data if ce.get('server') == 'JP'),
     'preservedPreviousCount': sum(1 for ce in ce_data if int(ce['id']) in previous_ce_by_id and int(ce['id']) not in ce_by_id),
 }
 with open('ce_sync_report.json.tmp', 'w', encoding='utf-8') as f:

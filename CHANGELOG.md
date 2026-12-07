@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed CN availability for bond Craft Essences: `迦勒底之人` (9408990) is no longer treated as JP-only after its CN release.
+- Data Sync now queries Atlas Academy's CN Craft Essence index to determine CN/JP availability dynamically, with a conservative offline fallback instead of relying only on a stale hard-coded JP-only list.
+
 ## v1.1.1 Current Event Bond Bonus Default
 
 - Enabled official current-event bond bonuses by default, using the existing locally synced Chaldea/Atlas-derived event data; no new online dependency was added.
