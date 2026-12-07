@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.1.2 Dynamic CN Craft Essence Availability
 
 - Fixed CN availability for bond Craft Essences: `迦勒底之人` (9408990) is no longer treated as JP-only after its CN release.
 - Data Sync now queries Atlas Academy's CN Craft Essence index to determine CN/JP availability dynamically, with a conservative offline fallback instead of relying only on a stale hard-coded JP-only list.
